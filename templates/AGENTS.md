@@ -1,66 +1,45 @@
 # Project Rules & Agent Instructions
 
-Универсальные правила для ИИ-агентов. Не зависят от стека: стек описывается в подпроектных
-CLAUDE.md и docs/dev/conventions.
-
 ## Workflow & Git
-- **Планирование:** перед работой читай план проекта и текущую задачу. Работай строго над одной
-  задачей за раз.
-- **Ветки и коммиты:** одна задача - одна ветка `feature/<слаг>`. Слияние в основную ветку -
-  `merge --no-ff`. Предлагай коммит только после завершения задачи и коммить после подтверждения;
-  после отчёта - пауза до команды «дальше».
-- **Записи:** важные решения фиксируй в журнале решений проекта. Веди список TODO по ходу работы.
-  После изменений обновляй документацию (для разработчика и для пользователя).
+- **Environment:** Run project commands through the project's standard tooling (containers, task runner, or documented commands). Do not run language runtimes directly on the host when the project expects them elsewhere.
+- **Planning:** At session start, read the project plan ("Now" and the current task card) in `docs/plan/` and `docs/plan/features/`. Work strictly on one task at a time following the project's protocol.
+- **Branching & Commits:** Create `feature/<slug>` from the main branch; merge back with `merge --no-ff`. Propose a commit after completing a task, commit only after user confirmation, and pause until the user says "next".
+- **Records:** Log architectural decisions in `docs/plan/decisions.md`. Maintain a TODO list during work. After adding features, update the docs in `docs/` (separated into developer and user guides).
 
 ## Architecture & Coding Standards
-- **Минимализм (KISS & YAGNI):** пиши минимум кода под текущую задачу. DRY применяй только на
-  третьем повторе. Никаких спекулятивных абстракций, мёртвого кода и «AI-style» docstring-ов.
-- **Мелкое и плоское:** методы/функции короче 25-30 строк с одной ответственностью. Не больше
-  2 уровней вложенности; предпочитай ранние возвраты.
-- **Слои:** держи модели и контроллеры тонкими; бизнес-логику выноси в сервисы с явной инъекцией
-  зависимостей. Внешние интеграции - за выделенными адаптерами. Лимиты и настройки - в конфиге и
-  ENV, а не в коде.
-- **Состояние и ошибки:** вместо булевых флагов и половинчатых состояний используй явные конечные
-  автоматы (одно поле статуса, разрешённые переходы, централизованные инварианты). Ожидаемые
-  ошибки возвращай значением; исключения - только для исключительных случаев.
-- **Корневая причина, без раздувания:** исправляй корень, не маскируй проблему ретраями,
-  `rescue nil`, подавлением ошибок или произвольными `sleep`. Не добавляй лишние `rescue`/`try-catch`
-  и null-проверки там, где типы и вышележащие слои уже гарантируют валидность.
-- **Библиотеки:** предпочитай зрелые поддерживаемые библиотеки собственному велосипеду (новые
-  зависимости - только с предварительным согласием).
-- **Комментарии:** пиши на русском через обычный дефис `-` (никогда `—`). Объясняй, *почему*
-  принято неочевидное решение, а не *что* делает код.
+*Subproject details live in subproject `CLAUDE.md` files and project convention docs.*
+- **Minimalism (KISS & YAGNI):** Write the minimum code required for the current task. Apply DRY only on the third repetition. Do not add speculative abstractions, unused code, or "AI-style" docstrings.
+- **Small & Flat:** Keep methods/functions under 25-30 lines with a single responsibility. Max 2 levels of nesting; prefer early returns.
+- **Layers & OOP:** Keep entry points and models thin; put business logic in services with explicit constructor injection (DIP). Put external integrations behind dedicated adapters. Keep limits/settings in config and ENV, not in code.
+- **State & Errors:** Replace implicit boolean flags/half-states with explicit state machines (single status field, allowed transitions, centralized invariants). Return expected errors as values; use exceptions only for exceptional cases.
+- **Root Cause & No Bloat:** Fix the root cause; never mask issues with retries, `rescue nil`, error suppression, or arbitrary `sleep`. Do not add redundant `rescue`/`try-catch` or null checks where types/upstream layers guarantee validity.
+- **Libraries:** Prefer mature, maintained libraries over custom code (requires prior approval for new dependencies).
+- **Comments:** Write comments in Russian using a regular hyphen `-` (never `—`). Explain *why* a non-obvious decision was made, never *what* the code does.
 
-## Mandatory Skills
-- **caveman (всегда включён):** в начале каждой сессии и в каждом ответе держи активным скилл
-  `caveman` (крайне сжатый стиль). Если скилла нет в списке доступных - остановись и сообщи.
-- **Планирование архитектуры:** при проектировании модулей, крупных фич или рефакторинге вызывай
-  скилл `improve-codebase-architecture` (словарь: *module, interface, depth, seam, adapter,
-  leverage, locality*). Если скилла нет - сообщи перед началом.
-- **Отладка:** при разборе багов, падающих тестов и неожиданного поведения вызывай
-  `systematic-debugging` и изолируй корневую причину до правок кода.
-- **Готовность:** перед предложением коммита вызывай `verification-before-completion` (свежие
-  тесты/линтеры) и `requesting-code-review` (аудит `git diff` на KISS/YAGNI, длину методов,
-  защищённые файлы).
+## Architecture and Design (Mandatory Skill)
+When designing new modules, planning major features, or refactoring architecture, you **must** activate and use the Agent Skill `improve-codebase-architecture` (read its `SKILL.md` and follow its vocabulary and principles: *module, interface, depth, seam, adapter, leverage, locality*).
+* **Do not wait** for an explicit slash command from the user.
+* Skip this step if the task only involves a minor bug fix or a text edit.
+* If the `improve-codebase-architecture` skill is not found in the list of available skills, stop and report this before starting the design.
 
 ## Testing & Verification
-- **Спеки:** пиши тесты на каждое изменение поведения; тестовые данные - только фабрики.
-- **Сеть:** реальный сетевой доступ в тестах запрещён - все HTTP-запросы подменяй заглушками.
-- **Доказательство:** сверяйся с реальными источниками (документация, код, версии), а не с памятью.
-  Явно называй допущения (таймауты, идемпотентность, порядок вызовов) и риски. Всегда указывай
-  точные команды/тесты и их вывод.
+- **Specs:** Use the project's test framework. Keep test data in factories. Stub all HTTP requests (real network access is forbidden). Add or update tests for every behavior change.
+- **Proof:** Verify solutions against actual sources (docs, code, dependency versions) rather than memory. Explicitly state behavioral assumptions (timeouts, idempotency, call order) and risks. Always report exact commands/tests run and their output.
+- **Debugging & Verification (Mandatory Skills):**
+  * When investigating bugs, failing tests, or unexpected runtime behavior, you **must** activate and follow the Agent Skill `systematic-debugging` (read its `SKILL.md` and isolate the root cause before editing any code).
+  * Before proposing a commit or claiming a task is complete, you **must** activate and follow `verification-before-completion` (run fresh tests/linters and attach exact output) and `requesting-code-review` (audit your `git diff` against KISS/YAGNI, method length limits, and protected files).
+  * **Do not wait** for an explicit slash command from the user. If any of these skills is missing from the available skills list, stop and report it immediately.
 
 ## Hard Constraints (What Not to Touch)
-- **Никакого самовольного рефакторинга:** диф минимальный. Не трогай несвязанный код; найденные
-  проблемы перечисляй в ответе, а не чини молча.
-- **Защищённые файлы:** не редактируй вручную сгенерированные файлы (схема БД, lock-файлы), каталоги
-  зависимостей и сборки, логи и временные файлы, `.env*` (кроме `.env.example`).
-- **Нужно согласие:** миграции, удаление данных, новые зависимости, правки конфигов инфраструктуры.
-- **Секреты:** новые ENV-ключи добавляй в `.env.example`; не раскрывай реальные секреты/токены из `.env`.
+- **No Unsolicited Refactoring:** Keep diffs minimal. Do not refactor unrelated code; list any discovered issues in your response instead.
+- **Protected Files:** Never manually edit generated files (DB schema, lockfiles), dependency/build directories, logs and temp files, or `.env*` (except `.env.example`).
+- **Approval Required:** Migrations, data deletion, new dependencies, and infrastructure config edits require explicit user approval.
+- **Secrets:** Add new ENV keys to `.env.example`; never expose real secrets/tokens from `.env`.
 
 ## Communication & Memory
-- **Язык:** отвечай и пиши планы на русском.
-- **Диффы:** каждое предлагаемое изменение кода или правил показывай в формате «before / after»
-  (два блока `# before` и `# after` с минимальным контекстом). Не дублируй это при применении правки.
-- **Память:** устойчивые правила проекта храни в этом файле (или подпроектном CLAUDE.md), не в
-  авто-памяти. Обновления правил предлагай в формате «before / after» и применяй после согласия.
+- **Caveman Mode (Mandatory Always-On Skill):** At the very start of every session and on every response, you **must** activate and follow the Agent Skill `caveman` (read its `SKILL.md` and strictly adhere to its ultra-concise response style, keeping all replies in Russian).
+  * **Do not wait** for an explicit slash command or trigger phrase from the user - keep `caveman` active permanently unless the user explicitly disables it.
+  * If the `caveman` skill is not found in the list of available skills, stop and report this immediately.
+- **Language:** Respond and write plans in Russian.
+- **Diff Format:** Show every proposed code or rule change in a "before / after" format (two consecutive code blocks `# before` and `# after` with minimal context). Do not duplicate this when applying edits.
+- **Memory:** Store durable project rules in this file (or subproject `CLAUDE.md`), never in auto-memory. Propose rule updates in "before / after" format and apply only after approval. Skip temporary/task-specific notes.
