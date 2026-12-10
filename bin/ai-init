@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Разворачивает ИИ-настройки в текущем проекте: одну команду запускаем в корне.
+# Шаблоны берём tarball-ом из этого же репозитория - при "curl | bash" локальных файлов рядом нет.
+set -euo pipefail
+
+REPO="tanraya/init-ai-shit"
+REF="main"
+TARBALL="https://codeload.github.com/${REPO}/tar.gz/refs/heads/${REF}"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+curl -fsSL "$TARBALL" | tar -xz -C "$tmp"
+
+# Каталог распакованного репозитория берём без пайпов - иначе SIGPIPE ломает pipefail.
+src=""
+for d in "$tmp"/*/; do src="${d%/}"; break; done
+
+# 1. Базовые файлы в текущий проект
+cp -a "$src/templates/AGENTS.md" .
+mkdir -p docs/plan/features
+cp -a "$src/templates/docs/plan/." docs/plan/
+
+# 2. Копии-указатели на AGENTS.md под имена файлов разных агентов
+for f in CLAUDE.md AGENT.md GEMINI.md QWEN.md CONVENTIONS.md \
+         .cursorrules .clinerules .roorules .windsurfrules .kilocoderules \
+         .github/copilot-instructions.md; do
+  mkdir -p "$(dirname "$f")"
+  cp -a "$src/templates/AGENTS.md" "$f"
+done
+
+# 3. Ignore-файлы агентов из одного канонического источника
+for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
+         .kilocodeignore .continueignore .aiderignore .codeiumignore \
+         .geminiignore .aiignore; do
+  cp -a "$src/templates/aiignore" "$f"
+done
+
+# 4. Глобальные скиллы: ставим только отсутствующие
+installed="$(npx skills ls -g 2>/dev/null || true)"
+add() {
+  if grep -qw "$1" <<<"$installed"; then
+    echo "скилл $1 уже установлен"
+  else
+    npx skills add "$2" -g -a '*' --skill "$1" -y || echo "не удалось установить $1"
+  fi
+}
+add caveman                        mattpocock/skills
+add improve-codebase-architecture  mattpocock/skills
+add tdd                            mattpocock/skills
+add diagnose                       mattpocock/skills
+add systematic-debugging           obra/superpowers
+add verification-before-completion obra/superpowers
+add requesting-code-review         obra/superpowers
+
+echo "AI-настройки развёрнуты в $(pwd)"

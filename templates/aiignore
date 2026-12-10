@@ -1,0 +1,68 @@
+# Файлы, которые ИИ-агентам не нужно читать (gitignore-синтаксис).
+# Один источник разворачивается в .clineignore, .cursorignore, .rooignore и др.
+
+# Зависимости
+node_modules/
+vendor/
+jspm_packages/
+web_modules/
+.bundle/
+
+# Сборка и кэш
+build/
+dist/
+out/
+target/
+.svelte-kit/
+.next/
+.nuxt/
+.turbo/
+.vite/
+.parcel-cache/
+__pycache__/
+*.pyc
+
+# Кэш инструментов
+.npm/
+.yarn/
+.pnpm-store/
+.eslintcache
+.prettiercache
+
+# Логи
+logs/
+*.log
+
+# Тесты и покрытие
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Временные и системные
+tmp/
+.DS_Store
+Thumbs.db
+*.swp
+*.bak
+
+# Секреты и окружение
+.env
+.env.*
+!.env.example
+
+# Бинарники и медиа
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+*.ico
+*.mp4
+*.mp3
+*.pdf
+*.zip
+*.tar.gz
+*.woff
+*.woff2
