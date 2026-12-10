@@ -88,6 +88,16 @@ for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
   ln -sf .aiignore "$f"
 done
 
+# 3a. Реальный .gitignore: каталог worktree обязан быть git-ignored, иначе
+#     using-git-worktrees упирается в git check-ignore и просит отдельный коммит.
+#     .aiignore git не читает (только агенты) - строка нужна именно в .gitignore.
+touch .gitignore
+grep -qxF '.worktrees' .gitignore || echo '.worktrees' >> .gitignore
+grep -qxF 'worktrees'  .gitignore || echo 'worktrees'  >> .gitignore
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git add .gitignore
+fi
+
 # 4. Глобальные скиллы: ставим только отсутствующие
 installed="$(npx skills ls -g < /dev/null 2>/dev/null || true)"
 add() {

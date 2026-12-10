@@ -70,6 +70,12 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
    `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`,
    `.aiderignore`, `.codeiumignore`, `.geminiignore`. Правите `.aiignore` - список
    обновится сразу для всех.
+   Плюс реальный `.gitignore` с `.worktrees` и `worktrees` (его читает git, в отличие
+   от `.aiignore`): без этой строки `using-git-worktrees` при создании worktree
+   останавливается на `git check-ignore` и просит отдельный коммит. Шаблон идёт без
+   слэша на конце - со слэшем `git check-ignore` матчит только уже существующий каталог,
+   а скилл проверяет путь до его создания. Строки дописываются к существующему
+   `.gitignore` (без перезаписи и бэкапа).
 5. **Глобальные скиллы** через [`npx skills`](https://github.com/vercel-labs/skills):
    ставятся только отсутствующие (`npx skills ls -g`), поэтому повторный запуск
    безопасен и дёшев. Список:

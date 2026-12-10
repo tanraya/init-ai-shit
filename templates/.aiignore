@@ -41,6 +41,8 @@ test-results/
 
 # Временные и системные
 tmp/
+.worktrees/
+worktrees/
 .DS_Store
 Thumbs.db
 *.swp

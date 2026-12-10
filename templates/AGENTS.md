@@ -64,6 +64,7 @@ Mandatory for every wave-plan task, regardless of execution mode:
 - **Environment:** Run commands only via standard project tooling (containers, task runners, documented scripts), never raw host runtimes.
 - **Session & Tasks:** Start by reading "Now" and the active task card in `docs/plan/` and `docs/plan/features/` (resume algorithm: see Task Micro-Cycle). Do one task at a time; maintain an active TODO list.
 - **Git Flow:** Branch `feature/<slug>` from main; merge via `merge --no-ff`. Task commits are tagged: `feat(<slug>): [T-XX] short description` (see Task Micro-Cycle). Propose commit on task completion -> wait for user approval (+ Next-Step Prompt) -> commit and pause.
+- **Worktree Isolation:** the worktree dir (`.worktrees/`, fallback `worktrees/`) MUST be git-ignored before `git worktree add` - `.aiignore` is not read by git. `using-git-worktrees` verifies via `git check-ignore`; if the entry is missing, add it to `.gitignore` in a dedicated commit first.
 - **Documentation:** Log architectural decisions in `docs/plan/decisions.md`. Update `docs/` (separated into developer and user guides) after adding features.
 
 ## Architecture & Coding Standards
