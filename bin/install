@@ -56,4 +56,7 @@ rtk init -g --auto-patch --no-trust-filters < /dev/null || echo "rtk init -g н�
 rtk init --agent cline --auto-patch --no-trust-filters < /dev/null || echo "rtk init cline не удалось"
 rtk init --agent kimi --auto-patch --no-trust-filters < /dev/null || echo "rtk init kimi не удалось"
 
+# rtk init переписывает AGENTS.md с правами 600 - возвращаем обычные
+chmod 644 AGENTS.md
+
 echo "AI-настройки развёрнуты в $(pwd)"
