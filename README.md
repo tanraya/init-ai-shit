@@ -18,14 +18,11 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 
 В корень проекта:
 
-- `AGENTS.md` - универсальные правила для агентов;
+- один `AGENTS.md` - универсальные правила для агентов (без копий вроде `CLAUDE.md`);
 - `docs/plan/` - скелет планирования (`README.md`, `decisions.md`, `features/_template.md`);
-- копии-указатели на `AGENTS.md` под имена разных агентов: `CLAUDE.md`, `AGENT.md`, `GEMINI.md`,
-  `QWEN.md`, `CONVENTIONS.md`, `.cursorrules`, `.clinerules`, `.roorules`, `.windsurfrules`,
-  `.kilocoderules`, `.github/copilot-instructions.md`;
-- ignore-файлы разных агентов из единого канона: `.clineignore`, `.cursorignore`,
-  `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`, `.aiderignore`,
-  `.codeiumignore`, `.geminiignore`, `.aiignore`.
+- базовый ignore-файл `.aiignore` и симлинки на него для разных агентов: `.clineignore`,
+  `.cursorignore`, `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`,
+  `.aiderignore`, `.codeiumignore`, `.geminiignore`.
 
 Глобально (в систему) доустанавливаются отсутствующие скиллы:
 

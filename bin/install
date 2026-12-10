@@ -21,22 +21,15 @@ cp -a "$src/templates/AGENTS.md" .
 mkdir -p docs/plan/features
 cp -a "$src/templates/docs/plan/." docs/plan/
 
-# 2. Копии-указатели на AGENTS.md под имена файлов разных агентов
-for f in CLAUDE.md AGENT.md GEMINI.md QWEN.md CONVENTIONS.md \
-         .cursorrules .clinerules .roorules .windsurfrules .kilocoderules \
-         .github/copilot-instructions.md; do
-  mkdir -p "$(dirname "$f")"
-  cp -a "$src/templates/AGENTS.md" "$f"
-done
-
-# 3. Ignore-файлы агентов из одного канонического источника
+# 2. Базовый ignore в корне проекта + симлинки агентов на него
+cp -a "$src/templates/.aiignore" .aiignore
 for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
          .kilocodeignore .continueignore .aiderignore .codeiumignore \
-         .geminiignore .aiignore; do
-  cp -a "$src/templates/aiignore" "$f"
+         .geminiignore; do
+  ln -sf .aiignore "$f"
 done
 
-# 4. Глобальные скиллы: ставим только отсутствующие
+# 3. Глобальные скиллы: ставим только отсутствующие
 installed="$(npx skills ls -g 2>/dev/null || true)"
 add() {
   if grep -qw "$1" <<<"$installed"; then
@@ -53,7 +46,7 @@ add systematic-debugging           obra/superpowers
 add verification-before-completion obra/superpowers
 add requesting-code-review         obra/superpowers
 
-# 5. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
+# 4. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v rtk >/dev/null 2>&1; then
   curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh
