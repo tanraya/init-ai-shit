@@ -5,6 +5,7 @@
 - **Auto-Invoke & Missing Check:** Never wait for slash commands to invoke mandatory skills. If any required skill is missing from the available list, stop and report immediately before acting.
 - **Skill Visibility Marker:** Always print as the **first line** of every stage/skill switch (even in `caveman` mode):
   `> **[skill: <name1, name2>]** - <3-5 word goal>`
+- **Next-Step Prompt:** Every reply that ends a step and hands control back to the user (card/commit approval, task pause, wave barrier, handoff) MUST end with a copy-pasteable continuation line (see Communication & Memory).
 
 ## Automated Development Pipeline
 Invoke skills sequentially without waiting for commands:
@@ -62,7 +63,7 @@ Mandatory for every wave-plan task, regardless of execution mode:
 ## Workflow, Git & Docs
 - **Environment:** Run commands only via standard project tooling (containers, task runners, documented scripts), never raw host runtimes.
 - **Session & Tasks:** Start by reading "Now" and the active task card in `docs/plan/` and `docs/plan/features/` (resume algorithm: see Task Micro-Cycle). Do one task at a time; maintain an active TODO list.
-- **Git Flow:** Branch `feature/<slug>` from main; merge via `merge --no-ff`. Task commits are tagged: `feat(<slug>): [T-XX] short description` (see Task Micro-Cycle). Propose commit on task completion -> wait for user approval -> commit and pause until user says "next".
+- **Git Flow:** Branch `feature/<slug>` from main; merge via `merge --no-ff`. Task commits are tagged: `feat(<slug>): [T-XX] short description` (see Task Micro-Cycle). Propose commit on task completion -> wait for user approval (+ Next-Step Prompt) -> commit and pause.
 - **Documentation:** Log architectural decisions in `docs/plan/decisions.md`. Update `docs/` (separated into developer and user guides) after adding features.
 
 ## Architecture & Coding Standards
@@ -86,6 +87,8 @@ Mandatory for every wave-plan task, regardless of execution mode:
 - **Secrets:** Add new ENV keys to `.env.example`; never expose real `.env` secrets/tokens.
 
 ## Communication & Memory
+- **Next-Step Prompt (как продолжить):** любой ответ, завершающий шаг и ждущий пользователя (подтверждение карточки/коммита, пауза после задачи, барьер волны, handoff), последней строкой печатает одну копируемую команду: `➡️ Напиши: <точная команда>` - с реальным триггером и слагом (например `➡️ Напиши: продолжи` или `➡️ Напиши: WORK: photo-state`). Несколько вариантов - маркированным списком; ждать нечего - `➡️ Напиши: - (шаг закрыт)`. Печатается даже в `caveman`-режиме (как и маркер скилла). Запрещено оставлять пассивное «подтверди карточку» без примера команды.
+- **Словарь продолжений:** `продолжи`/`ok`/`да` - согласие с предложенным шагом; `дальше`/`next` - следующая задача/волна; `PLAN:`/`WORK:`/`DEBUG:`/`REVIEW:`/`SHIP:` - явный старт стадии; `стоп` - пауза.
 - **Language:** Russian for all responses and plans.
 - **Diff Format:** Show proposed code/rule edits as two consecutive blocks (`# before` and `# after`) with minimal context; do not duplicate when applying.
 - **Memory:** Store durable rules only in this file or subproject `AGENTS.md` (propose via before/after, apply after approval). Never use auto-memory or save task-specific notes.
