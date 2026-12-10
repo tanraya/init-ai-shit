@@ -8,7 +8,7 @@
 Запустить в корне любого проекта:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/ai-init | bash
+curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/install | bash
 ```
 
 Никаких аргументов не нужно. Скрипт не проверяет существование файлов - просто разворачивает
@@ -53,11 +53,11 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/ai-in
 ## Структура репозитория
 
 ```
-bin/ai-init     установщик (curl | bash)
+bin/install     установщик (curl | bash)
 templates/      шаблоны, которые копируются в проект
 ```
 
 ## Безопасность
 
 `curl | bash` исполняет удалённый код. Для воспроизводимости можно пиннить тег вместо ветки
-`main` (правка `REF` в `bin/ai-init`) и/или сверять sha256 tarball.
+`main` (правка `REF` в `bin/install`) и/или сверять sha256 tarball.
