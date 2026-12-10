@@ -1,0 +1,3 @@
+# Git worktree isolation - using-git-worktrees verifies this via `git check-ignore`
+.worktrees
+worktrees
