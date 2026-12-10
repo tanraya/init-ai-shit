@@ -8,9 +8,11 @@
 #   2. обновляет блок «Сейчас» в docs/plan/README.md (фича, волна, прогресс X/Y,
 #      остановились на, следующее);
 #   3. делает отдельный механический chore(plan)-коммит план-файлов.
-# Слаг фичи берётся из скоупа темы коммита (feat(<slug>): ...) или из имени
-# ветки feature/<slug>. Зависимости: только git и coreutils. Всегда выходит с
-# кодом 0 - сбой синхронизации не должен ломать основной коммит.
+# Слаг фичи определяется цепочкой: скоуп темы коммита (feat(<slug>): ...) ->
+# имя ветки feature/<slug> -> «Текущая фича» в docs/plan/README.md -> единственная
+# карточка с открытой задачей T-<num>. При неоднозначности ничего не пишу и
+# предупреждаю. Revert-коммиты леджер не трогают. Зависимости: только git и
+# coreutils. Всегда выхожу с кодом 0 - сбой синхронизации не должен ломать коммит.
 set -uo pipefail
 
 # Защита от рекурсии: собственный chore(plan)-коммит не пересинхронизируем
@@ -18,36 +20,119 @@ set -uo pipefail
 
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-cd "$root"
+cd "$root" || exit 0
 
 subject="$(git log -1 --format=%s 2>/dev/null)" || exit 0
 case "$subject" in chore\(plan\)*) exit 0 ;; esac
+# Revert цитирует исходную тему вместе с тегом [T-XX], но задача отменена, а не
+# выполнена заново - леджер не трогаю, решение о статусе остаётся за человеком
+case "$subject" in
+  [Rr]evert\ *|[Rr]evert:*|[Rr]everted*) exit 0 ;;
+esac
 
 # Тег задачи [T-XX] в теме коммита; нет тега - это не коммит задачи
 # (гейт волны, merge, ручная правка) - тихо выходим
 [[ "$subject" =~ \[T-([0-9]+)\] ]] || exit 0
+digits="${BASH_REMATCH[1]}"
 raw_tag="${BASH_REMATCH[0]}"       # вид как в теме, например [T-01]
-tnum="$((10#${BASH_REMATCH[1]}))"  # нормализация нулей: T-01 -> 1
+# Мусорный тег с длинными цифрами - не задача; заодно защита от переполнения
+[ "${#digits}" -le 6 ] || exit 0
+tnum="$((10#$digits))"             # нормализация нулей: T-01 -> 1
 
-# Слаг фичи: приоритет у скоупа темы коммита, запасной вариант - имя ветки
+readme="docs/plan/README.md"
+card_dir="docs/plan/features"
+
+# Цепочка определения slug: (1) скоуп темы, (2) ветка feature/<slug>,
+# (3) «Текущая фича» в README, (4) единственная карточка с открытой задачей
+# T-<num>. Лучше пропуск, чем SHA в чужую карточку.
 slug=""
+sanitized() {  # слаг - одно имя файла: без слэшей и переходов ..
+  case "$1" in */*|*..*) return 1 ;; *) return 0 ;; esac
+}
 if [[ "$subject" =~ ^[a-zA-Z-]+(!)?\(([^\)]+)\)!?: ]]; then
-  slug="${BASH_REMATCH[2]}"
-else
+  cand="${BASH_REMATCH[2]}"
+  sanitized "$cand" && slug="$cand"
+fi
+if [ -z "$slug" ]; then
   branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-  [[ "$branch" =~ ^(feature|feat)/(.+)$ ]] && slug="${BASH_REMATCH[2]}"
+  if [[ "$branch" =~ ^(feature|feat)/(.+)$ ]]; then
+    cand="${BASH_REMATCH[2]}"
+    sanitized "$cand" && slug="$cand"
+  fi
+fi
+if [ -z "$slug" ] && [ -f "$readme" ]; then
+  cur="$(sed -n 's/^- \*\*Текущая фича:\*\* `\([^`]*\)`.*/\1/p' "$readme" | head -n1)"
+  if [ -n "$cur" ] && [ "$cur" != "-" ] && sanitized "$cur" && [ -f "$card_dir/$cur.md" ]; then
+    slug="$cur"
+  fi
+fi
+if [ -z "$slug" ]; then
+  count=0; matches=""
+  for f in "$card_dir"/*.md; do
+    [ -f "$f" ] || continue
+    b="$(basename "$f" .md)"
+    [ "$b" = "_template" ] && continue
+    if awk -v tnum="$tnum" '
+      /^###[ \t]*\[[^]]*\][ \t]*T-[0-9]+:/ {
+        match($0, /T-[0-9]+/)
+        s = substr($0, RSTART, RLENGTH); sub(/^T-/, "", s)
+        if ((s + 0) == tnum && $0 !~ /^###[ \t]*\[[xX]\]/) found = 1
+      }
+      END { exit found ? 0 : 1 }
+    ' "$f"; then
+      count=$((count + 1)); matches="$matches $b"
+    fi
+  done
+  if [ "$count" = "1" ]; then
+    slug="${matches# }"
+  elif [ "$count" -gt 1 ]; then
+    echo "sync-plan: тег $raw_tag неоднозначен - открытая задача с таким номером в карточках:${matches}" >&2
+    echo "  Помечайте коммиты явным слагом: feat(<slug>): $raw_tag ..." >&2
+    exit 0
+  fi
 fi
 if [ -z "$slug" ]; then
   echo "sync-plan: не удалось определить слаг фичи из '$subject' - пропускаю" >&2
   exit 0
 fi
 
-card="docs/plan/features/${slug}.md"
-readme="docs/plan/README.md"
-[ -f "$card" ] || { echo "sync-plan: карточка $card не найдена - пропускаю" >&2; exit 0; }
+card="$card_dir/${slug}.md"
+if [ ! -f "$card" ]; then
+  echo "sync-plan: карточка $card не найдена - пропускаю" >&2
+  available="$(ls "$card_dir" 2>/dev/null | grep -v '^_template\.md$' | sed 's/\.md$//' | tr '\n' ' ')"
+  [ -n "${available// /}" ] && echo "  доступные слага: ${available% }" >&2
+  exit 0
+fi
 
 sha="$(git rev-parse --short HEAD)"
 ts="$(date '+%Y-%m-%d %H:%M')"
+
+# Диагностика дублей: если задача уже закрыта другим коммитом - предупреждаю
+old_sha="$(awk -v tnum="$tnum" '
+  function tnum_of(line,   s) {
+    if (match(line, /T-[0-9]+/)) { s = substr(line, RSTART, RLENGTH); sub(/^T-/, "", s); return s + 0 }
+    return -1
+  }
+  BEGIN { inblock = 0; old = "" }
+  /^###[ \t]/ {
+    inblock = ($0 ~ /^###[ \t]*\[[^]]*\][ \t]*T-[0-9]+:/ && tnum_of($0) == tnum) ? 1 : 0
+    next
+  }
+  inblock && (/^##[ \t]/ || /^####[ \t]/ || /^---[ \t]*$/) { inblock = 0; next }
+  inblock && /^[ \t]*-[ \t]*`COMMIT:`/ {
+    if (match($0, /`COMMIT:`[ \t]*`[^`]+`/)) {
+      s = substr($0, RSTART, RLENGTH)
+      sub(/.*`COMMIT:`[ \t]*`/, "", s); sub(/`$/, "", s)
+      old = s
+    }
+    inblock = 0
+    next
+  }
+  END { print old }
+' "$card")"
+if [ -n "$old_sha" ] && [ "$old_sha" != "$sha" ]; then
+  echo "sync-plan: внимание: $raw_tag уже был закрыт коммитом $old_sha - перезаписываю на $sha (два коммита на одну задачу?)" >&2
+fi
 
 # --- 1) Патчу карточку: чекбокс задачи, STATUS, COMMIT -------------------------
 # Блок задачи = от заголовка `### [.] T-N:` до следующего заголовка ###/####,
@@ -146,6 +231,7 @@ stats="$(awk '
     printf "%d %d %d %s %s %s\n", total, dn, wmin, first, last, nxt
   }
 ' "$card")"
+stats="${stats:-0 0 -1 - - - -}"   # страховка от пустого вывода
 read -r total done_cnt wmin first_id last_id next_id <<< "$stats"
 
 stopped_id="${raw_tag:1:-1}"   # [T-01] -> T-01

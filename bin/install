@@ -65,9 +65,17 @@ cp -a "$src/templates/.githooks/." .githooks/
 cp -a "$src/templates/scripts/sync-plan.sh" scripts/sync-plan.sh
 chmod 755 .githooks/pre-commit .githooks/post-commit scripts/sync-plan.sh
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  git config core.hooksPath .githooks
+  existing_hooks_path="$(git config core.hooksPath 2>/dev/null || true)"
   git add .githooks/pre-commit .githooks/post-commit scripts/sync-plan.sh
-  echo "git-хуки подключены (core.hooksPath=.githooks); .githooks/ и scripts/ в индексе - закоммитьте их, чтобы хуки доехали до новых worktree (если коммит скелета упрётся в лимит 500 строк - выполните его с ALLOW_LARGE_COMMIT=1)"
+  if [ -n "$existing_hooks_path" ] && [ "$existing_hooks_path" != ".githooks" ] && [ "${FORCE_HOOKS_PATH:-0}" != "1" ]; then
+    # Не затираю чужой hooksPath (husky/lefthook/yorkie) - молча отключить их хуки опасно
+    echo "ВНИМАНИЕ: у проекта уже задан core.hooksPath=${existing_hooks_path} - не перезаписываю."
+    echo "  Файлы лежат в .githooks/ и добавлены в индекс: объедините вызовы вручную либо"
+    echo "  принудительно переустановите с FORCE_HOOKS_PATH=1"
+  else
+    git config core.hooksPath .githooks
+    echo "git-хуки подключены (core.hooksPath=.githooks); .githooks/ и scripts/ в индексе - закоммитьте их, чтобы хуки доехали до новых worktree (если коммит скелета упрётся в лимит - выполните его с ALLOW_LARGE_COMMIT=1)"
+  fi
 else
   echo "ВНИМАНИЕ: каталог не git-репозиторий - хуки не активны; после 'git init' перезапустите установку"
 fi

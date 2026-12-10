@@ -2,11 +2,13 @@
 # pre-commit - гигиена коммитов (см. AGENTS.md: Hard Constraints и Task Micro-Cycle):
 #   1. лимит размера staged-диффа (атомарность: 1 задача = 1 небольшой коммит);
 #   2. защита от касания зарезервированных файлов (шаблон карточки фич, .env*).
-# Разовый override лимита: ALLOW_LARGE_COMMIT=1 git commit ...
-# Лимит настраивается переменной окружения PLAN_MAX_DIFF_LINES, списки - константами ниже.
+# Лимиты настраиваются переменными окружения: PLAN_MAX_DIFF_LINES (код, дефолт 500),
+# PLAN_MAX_DOC_LINES (docs-only markdown, дефолт 2000). Разовый override любого
+# лимита: ALLOW_LARGE_COMMIT=1 git commit ... Правила защищённых файлов - в секции 1.
 set -uo pipefail
 
 MAX_DIFF_LINES="${PLAN_MAX_DIFF_LINES:-500}"
+MAX_DOC_LINES="${PLAN_MAX_DOC_LINES:-2000}"
 
 fail() {
   if [ -t 2 ]; then printf '\033[1;31m'; fi
@@ -25,9 +27,9 @@ while IFS=$'\t' read -r st p1 p2 _rest; do
   for f in "$p1" "${p2:-}"; do
     [ -n "$f" ] || continue
     case "$f" in
-      .env|.env.*)
-        # .env.example - единственный разрешённый env-файл (правило AGENTS.md)
-        [ "$f" = ".env.example" ] && continue
+      .env|.env.*|*/.env|*/.env.*)
+        # .env.example разрешён (правило AGENTS.md), в корне и во вложенных каталогах
+        case "$f" in .env.example|*/.env.example) continue ;; esac
         protected_hits="${protected_hits}  - ${f} [${st}]
 "
         ;;
@@ -51,17 +53,35 @@ if [ -n "$protected_hits" ]; then
 fi
 
 # --- 2. Лимит размера диффа ----------------------------------------------------
-# Из подсчёта исключены lock-файлы, бинарники и минифицированные ассеты:
-# они шумят в статистике, но не являются кодом задачи.
+# Считаю добавленные+удалённые строки: и большая выгрузка, и массовое удаление
+# плохо ревьюятся. Из подсчёта исключены lock-файлы, бинарники и минифицированные
+# ассеты - они шумят в статистике, но не являются кодом задачи.
 total_lines="$(git diff --cached --numstat | awk -F'\t' '
   $3 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/ { next }
   $3 ~ /\.(min\.(js|css|mjs)|map|png|jpe?g|gif|webp|svg|ico|pdf|zip|gz|xz|bz2|woff2?|ttf|eot|pyc|whl|class|jar)$/ { next }
   { a = ($1 ~ /^[0-9]+$/) ? $1 : 0; d = ($2 ~ /^[0-9]+$/) ? $2 : 0; s += a + d }
   END { print s + 0 }
 ')"
+total_lines="${total_lines:-0}"
 
-if [ "$total_lines" -gt "$MAX_DIFF_LINES" ] && [ "${ALLOW_LARGE_COMMIT:-0}" != "1" ]; then
-  fail "staged-дифф: ${total_lines} строк при лимите ${MAX_DIFF_LINES} (атомарный шаг - см. AGENTS.md)."
+# Docs-only диффы (генерация карточек плана, перенос документации) имеют свой
+# порог повыше: атомарность кода им не угрожает.
+limit="$MAX_DIFF_LINES"
+staged_paths="$(git diff --cached --name-only)"
+if [ -n "$staged_paths" ]; then
+  all_docs=1
+  while IFS= read -r p; do
+    case "$p" in
+      docs/*|*.md) ;;
+      *) all_docs=0; break ;;
+    esac
+  done <<< "$staged_paths"
+  [ "$all_docs" = "1" ] && limit="$MAX_DOC_LINES"
+fi
+
+if [ "$total_lines" -gt "$limit" ] && [ "${ALLOW_LARGE_COMMIT:-0}" != "1" ]; then
+  kind="кода"; [ "$limit" = "$MAX_DOC_LINES" ] && kind="документации"
+  fail "staged-дифф: ${total_lines} строк при лимите ${limit} для ${kind} (атомарный шаг - см. AGENTS.md)."
   echo "  Разбейте изменение на несколько атомарных коммитов по задачам или разово:" >&2
   echo "  ALLOW_LARGE_COMMIT=1 git commit ..." >&2
   exit 1
