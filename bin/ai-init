@@ -53,4 +53,14 @@ add systematic-debugging           obra/superpowers
 add verification-before-completion obra/superpowers
 add requesting-code-review         obra/superpowers
 
+# 5. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v rtk >/dev/null 2>&1; then
+  curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh
+  hash -r
+fi
+rtk init -g --auto-patch --no-trust-filters < /dev/null || echo "rtk init -g не удалось"
+rtk init --agent cline --auto-patch --no-trust-filters < /dev/null || echo "rtk init cline не удалось"
+rtk init --agent kimi --auto-patch --no-trust-filters < /dev/null || echo "rtk init kimi не удалось"
+
 echo "AI-настройки развёрнуты в $(pwd)"

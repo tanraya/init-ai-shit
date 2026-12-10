@@ -39,6 +39,17 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/ai-in
 | verification-before-completion | `obra/superpowers` |
 | requesting-code-review | `obra/superpowers` |
 
+## RTK (Rust Token Killer)
+
+Скрипт также ставит и инициализирует [RTK](https://github.com/rtk-ai/rtk):
+
+- бинарь `rtk` в `~/.local/bin` через `install.sh`, если его ещё нет;
+- глобально: `rtk init -g` (хук для Claude Code в `~/.claude/`);
+- в проекте: `rtk init --agent cline` (правит `.clinerules`) и `rtk init --agent kimi`
+  (правит `AGENTS.md`).
+
+Все вызовы неинтерактивны (`--auto-patch --no-trust-filters`, stdin из `/dev/null`).
+
 ## Структура репозитория
 
 ```
