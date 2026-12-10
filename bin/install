@@ -45,6 +45,11 @@ add diagnose                       mattpocock/skills
 add systematic-debugging           obra/superpowers
 add verification-before-completion obra/superpowers
 add requesting-code-review         obra/superpowers
+add grill-with-docs                mattpocock/skills
+add writing-plans                  obra/superpowers
+add using-git-worktrees            obra/superpowers
+add receiving-code-review          obra/superpowers
+add finishing-a-development-branch obra/superpowers
 
 # 4. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
 export PATH="$HOME/.local/bin:$PATH"

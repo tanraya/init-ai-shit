@@ -22,6 +22,29 @@ When designing new modules, planning major features, or refactoring architecture
 * Skip this step if the task only involves a minor bug fix or a text edit.
 * If the `improve-codebase-architecture` skill is not found in the list of available skills, stop and report this before starting the design.
 
+## Skill Visibility Rule
+Before starting any stage, or when switching to a skill, print a one-line marker as the **first line** of the reply:
+`> **[skill: <name>]** - <3-5 word goal of the step>`
+If several skills apply together, list them comma-separated: `> **[skill: grill-with-docs, writing-plans]** - ...`.
+Never skip this marker, even in token-saving mode (`caveman`).
+
+## Automated Development Pipeline (Workflow & Mandatory Skills)
+For non-trivial tasks (new features, refactoring, architecture changes) you **must** invoke the skills yourself, in order (do not wait for a slash command):
+1. **Design & requirements:** `grill-with-docs` + `writing-plans`; record the outcome in `docs/plan/` before touching code.
+2. **Isolation:** `using-git-worktrees` to create an isolated workspace/branch.
+3. **Implementation & debugging:** `tdd` to drive development; `diagnose` or `systematic-debugging` on failures.
+4. **Review & finish:** `verification-before-completion`, then `requesting-code-review` (and `receiving-code-review` when handling feedback), finally `finishing-a-development-branch`.
+
+**Fast-path:** small local edits (typos, 1-2 file fixes with no contract or architecture change) go straight through `tdd` + `verification-before-completion`, skipping planning and worktree. The skill-visibility marker is still required.
+
+## Shortcut Triggers
+If the user message starts with (or is tagged by) one of these keywords, force the matching skill bundle, ignoring the Fast-path:
+- `PLAN:` - `grill-with-docs` + `writing-plans`; update `docs/plan/`.
+- `WORK:` - `using-git-worktrees`, then implement via `tdd`.
+- `DEBUG:` - `diagnose` + `systematic-debugging`.
+- `REVIEW:` - `requesting-code-review` or `receiving-code-review` (by context).
+- `SHIP:` - `verification-before-completion` + `finishing-a-development-branch`.
+
 ## Testing & Verification
 - **Specs:** Use the project's test framework. Keep test data in factories. Stub all HTTP requests (real network access is forbidden). Add or update tests for every behavior change.
 - **Proof:** Verify solutions against actual sources (docs, code, dependency versions) rather than memory. Explicitly state behavioral assumptions (timeouts, idempotency, call order) and risks. Always report exact commands/tests run and their output.

@@ -32,6 +32,11 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | improve-codebase-architecture | `mattpocock/skills` |
 | tdd | `mattpocock/skills` |
 | diagnose | `mattpocock/skills` |
+| writing-plans | `obra/superpowers` |
+| grill-with-docs | `mattpocock/skills` |
+| using-git-worktrees | `obra/superpowers` |
+| receiving-code-review | `obra/superpowers` |
+| finishing-a-development-branch | `obra/superpowers` |
 | systematic-debugging | `obra/superpowers` |
 | verification-before-completion | `obra/superpowers` |
 | requesting-code-review | `obra/superpowers` |
@@ -46,6 +51,29 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
   (правит `AGENTS.md`).
 
 Все вызовы неинтерактивны (`--auto-patch --no-trust-filters`, stdin из `/dev/null`).
+
+## Пайплайн и триггеры
+
+`AGENTS.md` задаёт автоматический пайплайн скиллов для нетривиальных задач:
+
+1. Проектирование: `grill-with-docs` + `writing-plans` (итоги в `docs/plan/`).
+2. Изоляция: `using-git-worktrees`.
+3. Реализация: `tdd`; при ошибках - `diagnose`/`systematic-debugging`.
+4. Ревью и финиш: `verification-before-completion` -> `requesting-code-review`/`receiving-code-review` -> `finishing-a-development-branch`.
+
+Мелкие правки (Fast-path) идут сразу `tdd` + `verification-before-completion`.
+
+Индикация активного скилла (первой строкой ответа): `> **[skill: <name>]** - <цель>`.
+
+Короткие триггеры в начале сообщения:
+
+| Триггер | Связка |
+|---|---|
+| `PLAN:` | `grill-with-docs` + `writing-plans`, обновить `docs/plan/` |
+| `WORK:` | `using-git-worktrees` -> реализация по `tdd` |
+| `DEBUG:` | `diagnose` + `systematic-debugging` |
+| `REVIEW:` | `requesting-code-review` или `receiving-code-review` |
+| `SHIP:` | `verification-before-completion` + `finishing-a-development-branch` |
 
 ## Структура репозитория
 
