@@ -16,11 +16,34 @@ Invoke skills sequentially without waiting for commands:
 - **Architecture Design:** For new modules, major features, or refactoring (skip for minor fixes/text), activate `improve-codebase-architecture` (use its `SKILL.md` vocabulary: *module, interface, depth, seam, adapter, leverage, locality*).
 - **Fast-path:** Minor local edits (typos, 1-2 files, no contract/architecture change) -> `tdd` + `verification-before-completion` only (marker still required).
 - **Shortcut Triggers** (bypass Fast-path if message starts/tagged with):
-  - `PLAN:` `grill-with-docs` + `writing-plans` (update `docs/plan/`)
-  - `WORK:` `using-git-worktrees` -> `tdd`
-  - `DEBUG:` `diagnose` + `systematic-debugging`
+  - `PLAN:` `grill-with-docs` + `writing-plans` -> write tasks into `docs/plan/features/<slug>.md` strictly per `_template.md` (with Files, Depends on, and exact command in Done Criteria)
+  - `WORK:` `using-git-worktrees` -> if subagents available: `subagent-driven-development` (else `executing-plans`) -> `tdd`
+  - `DEBUG:` `diagnose` + `systematic-debugging` (2+ independent failures with subagents -> add `dispatching-parallel-agents`)
   - `REVIEW:` `requesting-code-review` or `receiving-code-review`
   - `SHIP:` `verification-before-completion` + `finishing-a-development-branch`
+
+## Context Isolation & Subagents (Graceful Degradation)
+
+Check available tools at the start of `WORK:` or `DEBUG:` and pick ONE execution mode:
+
+### Mode A: Native Subagents Available (e.g., `Task`, `Agent`, subagent-capable CLI/plugins)
+Use `subagent-driven-development` (for sequential plan tasks) or `dispatching-parallel-agents` (for 2+ independent failures/modules).
+- **Thin Orchestrator Rule:** Main session NEVER reads bulk code or runs long test logs directly. It only manages `docs/plan/` and merges results.
+- **Strict Return Contract:** Every subagent prompt MUST enforce this exact output format (max 15 lines total):
+  1. `STATUS: OK | FAIL`
+  2. `FILES:` 1 line per modified file (`path/to/file - what changed`)
+  3. `SUMMARY:` 3-5 bullet points with root cause / result (NO raw logs, NO full file dumps).
+
+### Mode B: Session Handoff Available (e.g., Cline VS Code `new_task`)
+If parallel subagents are unavailable, but a fresh-context handoff tool (`new_task`) exists:
+- Offload heavy exploration (`PLAN:`) or isolated task execution (`WORK:`) into a fresh task when context exceeds ~50% or before starting a new plan item.
+- Pass only: goal, target files, relevant snippet from `docs/plan/`, and required skill (`tdd` / `systematic-debugging`).
+
+### Mode C: Single-Session Fallback (No Subagents, No Handoff)
+Use `executing-plans` instead of `subagent-driven-development`:
+- Execute one task from `docs/plan/` at a time.
+- **Context Hygiene:** Rely on `rtk` for command output; read files by line ranges/symbols, never dump whole large files.
+- Persist progress and decisions into `docs/plan/` after each completed task so context compaction never loses state.
 
 ## Workflow, Git & Docs
 - **Environment:** Run commands only via standard project tooling (containers, task runners, documented scripts), never raw host runtimes.

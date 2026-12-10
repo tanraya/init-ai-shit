@@ -11,8 +11,8 @@
 curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/install | bash
 ```
 
-Никаких аргументов не нужно. Скрипт не проверяет существование файлов - просто разворачивает
-набор (существующие одноимённые файлы будут перезаписаны).
+Никаких аргументов не нужно. Существующие файлы, которые будут перезаписаны, скрипт переименовывает
+с суффиксом `_backup` (без подтверждения) и перечисляет их выделенным блоком в конце вывода.
 
 ## Что разворачивается
 
@@ -40,6 +40,9 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | systematic-debugging | `obra/superpowers` |
 | verification-before-completion | `obra/superpowers` |
 | requesting-code-review | `obra/superpowers` |
+| subagent-driven-development | `obra/superpowers` |
+| executing-plans | `obra/superpowers` |
+| dispatching-parallel-agents | `obra/superpowers` |
 
 ## RTK (Rust Token Killer)
 
@@ -69,9 +72,9 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 
 | Триггер | Связка |
 |---|---|
-| `PLAN:` | `grill-with-docs` + `writing-plans`, обновить `docs/plan/` |
-| `WORK:` | `using-git-worktrees` -> реализация по `tdd` |
-| `DEBUG:` | `diagnose` + `systematic-debugging` |
+| `PLAN:` | `grill-with-docs` + `writing-plans`, оформить задачи в `docs/plan/features/<slug>.md` строго по `_template.md` (Files, Depends on, точная команда в Done Criteria) |
+| `WORK:` | `using-git-worktrees` -> если доступны субагенты: `subagent-driven-development` (иначе `executing-plans`) -> реализация по `tdd` |
+| `DEBUG:` | `diagnose` + `systematic-debugging` (2+ независимых падения и есть субагенты -> `dispatching-parallel-agents`) |
 | `REVIEW:` | `requesting-code-review` или `receiving-code-review` |
 | `SHIP:` | `verification-before-completion` + `finishing-a-development-branch` |
 

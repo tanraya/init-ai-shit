@@ -8,13 +8,44 @@ REF="main"
 TARBALL="https://codeload.github.com/${REPO}/tar.gz/refs/heads/${REF}"
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+renamed=()
+backup() {
+  local p="$1"
+  if [ -e "$p" ] || [ -L "$p" ]; then
+    mv "$p" "${p}_backup"
+    renamed+=("$p -> ${p}_backup")
+  fi
+}
+report_renames() {
+  [ "${#renamed[@]}" -gt 0 ] || return 0
+  if [ -t 1 ]; then printf '\033[1;31m'; fi
+  echo "######################################################"
+  echo "# ВНИМАНИЕ: скрипт переименовал существующие файлы (суффикс _backup):"
+  local r
+  for r in "${renamed[@]}"; do echo "#   $r"; done
+  echo "######################################################"
+  if [ -t 1 ]; then printf '\033[0m'; fi
+}
+trap 'rm -rf "$tmp"; report_renames' EXIT
 
 curl -fsSL "$TARBALL" | tar -xz -C "$tmp"
 
 # Каталог распакованного репозитория берём без пайпов - иначе SIGPIPE ломает pipefail.
 src=""
 for d in "$tmp"/*/; do src="${d%/}"; break; done
+
+# 0. Бэкап файлов, которые будут перезаписаны: переименовываем с суффиксом _backup, без подтверждения
+backup AGENTS.md
+backup .aiignore
+for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
+         .kilocodeignore .continueignore .aiderignore .codeiumignore \
+         .geminiignore; do
+  backup "$f"
+done
+# Файлы docs/plan/, существующие в шаблоне (их перезапишет cp -a из секции 1)
+while IFS= read -r f; do
+  backup "docs/plan/${f#./}"
+done < <(cd "$src/templates/docs/plan" && find . -type f)
 
 # 1. Базовые файлы в текущий проект
 cp -a "$src/templates/AGENTS.md" .
@@ -50,6 +81,9 @@ add writing-plans                  obra/superpowers
 add using-git-worktrees            obra/superpowers
 add receiving-code-review          obra/superpowers
 add finishing-a-development-branch obra/superpowers
+add subagent-driven-development    obra/superpowers
+add executing-plans                obra/superpowers
+add dispatching-parallel-agents    obra/superpowers
 
 # 4. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
 export PATH="$HOME/.local/bin:$PATH"
