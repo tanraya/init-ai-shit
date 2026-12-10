@@ -3,6 +3,34 @@
 Одна команда разворачивает набор ИИ-настроек в текущем проекте: правила для агентов,
 план работ, ignore-файлы всех популярных агентов и глобальные скиллы.
 
+Цель: любой агент, понимающий `AGENTS.md` (Cline, Cursor, Claude Code, Kimi и др.),
+работает в проекте по единому пайплайну - планирование, TDD, ревью, финиш - без
+повторных объяснений правил в каждой сессии.
+
+## Содержание
+
+- [Требования](#требования)
+- [Установка](#установка)
+- [Что происходит при запуске](#что-происходит-при-запуске)
+- [Как пользоваться после установки](#как-пользоваться-после-установки)
+- [Перезапуск и откат](#перезапуск-и-откат)
+- [Структура репозитория](#структура-репозитория)
+- [Безопасность](#безопасность)
+
+## Требования
+
+Обязательные для работы скрипта:
+
+- `bash`, `curl`, `tar`;
+- доступ в интернет (скачивает tarball репозитория и источники скиллов).
+
+Желательные:
+
+- Node.js 22.20+ - нужен для этапа `npx skills` (глобальные скиллы); без него этот
+  этап завершится предупреждениями "не удалось установить", остальное отработает штатно;
+- Linux или macOS; в Windows используйте WSL или Git Bash - скрипт опирается на bash
+  и симлинки.
+
 ## Установка
 
 Запустить в корне любого проекта:
@@ -11,20 +39,29 @@
 curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/install | bash
 ```
 
-Никаких аргументов не нужно. Существующие файлы, которые будут перезаписаны, скрипт переименовывает
+Или из клонированного репозитория: `./bin/install`. Никаких аргументов не нужно.
+
+Существующие файлы, которые будут перезаписаны, скрипт переименовывает
 с суффиксом `_backup` (без подтверждения) и перечисляет их выделенным блоком в конце вывода.
 
-## Что разворачивается
+## Что происходит при запуске
 
-В корень проекта:
+Скрипт (`bin/install`) выполняет шаги по порядку, все операции неинтерактивны:
 
-- один `AGENTS.md` - универсальные правила для агентов (без копий вроде `CLAUDE.md`);
-- `docs/plan/` - скелет планирования (`README.md`, `decisions.md`, `features/_template.md`);
-- базовый ignore-файл `.aiignore` и симлинки на него для разных агентов: `.clineignore`,
-  `.cursorignore`, `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`,
-  `.aiderignore`, `.codeiumignore`, `.geminiignore`.
-
-Глобально (в систему) доустанавливаются отсутствующие скиллы:
+1. **Бэкап.** Существующие файлы, которые будут перезаписаны, переименовываются с
+   суффиксом `_backup` и перечисляются выделенным блоком в конце вывода.
+2. **Файлы проекта** в корень:
+   - один `AGENTS.md` - универсальные правила для агентов (без копий вроде `CLAUDE.md`);
+   - `docs/plan/` - скелет планирования (`README.md`, `decisions.md`, `features/_template.md`):
+     рабочий план с блоком «Сейчас», карточки фич и журнал архитектурных решений.
+3. **Ignore.** Базовый `.aiignore` (gitignore-синтаксис: зависимости, сборка, кэши,
+   секреты) и симлинки на него для агентов: `.clineignore`, `.cursorignore`,
+   `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`,
+   `.aiderignore`, `.codeiumignore`, `.geminiignore`. Правите `.aiignore` - список
+   обновится сразу для всех.
+4. **Глобальные скиллы** через [`npx skills`](https://github.com/vercel-labs/skills):
+   ставятся только отсутствующие (`npx skills ls -g`), поэтому повторный запуск
+   безопасен и дёшев. Список:
 
 | Скилл | Источник |
 |---|---|
@@ -32,8 +69,8 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | improve-codebase-architecture | `mattpocock/skills` |
 | tdd | `mattpocock/skills` |
 | diagnose | `mattpocock/skills` |
-| writing-plans | `obra/superpowers` |
 | grill-with-docs | `mattpocock/skills` |
+| writing-plans | `obra/superpowers` |
 | using-git-worktrees | `obra/superpowers` |
 | receiving-code-review | `obra/superpowers` |
 | finishing-a-development-branch | `obra/superpowers` |
@@ -44,31 +81,36 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | executing-plans | `obra/superpowers` |
 | dispatching-parallel-agents | `obra/superpowers` |
 
-## RTK (Rust Token Killer)
+5. **RTK (Rust Token Killer)** - сжимает вывод команд, чтобы экономить контекст агента.
+   Скрипт ставит бинарь `rtk` в `~/.local/bin` через его `install.sh`, если его ещё нет,
+   и инициализирует всё неинтерактивно (`--auto-patch --no-trust-filters`, stdin из `/dev/null`):
+   глобально (`rtk init -g`, хук для Claude Code в `~/.claude/`) и в проекте
+   (`rtk init --agent cline` правит `.clinerules`, `rtk init --agent kimi` правит `AGENTS.md`).
 
-Скрипт также ставит и инициализирует [RTK](https://github.com/rtk-ai/rtk):
+## Как пользоваться после установки
 
-- бинарь `rtk` в `~/.local/bin` через `install.sh`, если его ещё нет;
-- глобально: `rtk init -g` (хук для Claude Code в `~/.claude/`);
-- в проекте: `rtk init --agent cline` (правит `.clinerules`) и `rtk init --agent kimi`
-  (правит `AGENTS.md`).
+Ничего дополнительно настраивать не нужно: откройте проект в своём агенте - он прочитает
+`AGENTS.md` из корня. Правила там применяются автоматически, без слэш-команд:
 
-Все вызовы неинтерактивны (`--auto-patch --no-trust-filters`, stdin из `/dev/null`).
-
-## Пайплайн и триггеры
-
-`AGENTS.md` задаёт автоматический пайплайн скиллов для нетривиальных задач:
+### Пайплайн для нетривиальных задач
 
 1. Проектирование: `grill-with-docs` + `writing-plans` (итоги в `docs/plan/`).
-2. Изоляция: `using-git-worktrees`.
+2. Изоляция: `using-git-worktrees` (отдельная ветка/ворктри).
 3. Реализация: `tdd`; при ошибках - `diagnose`/`systematic-debugging`.
-4. Ревью и финиш: `verification-before-completion` -> `requesting-code-review`/`receiving-code-review` -> `finishing-a-development-branch`.
+4. Ревью и финиш: `verification-before-completion` -> `requesting-code-review`/
+   `receiving-code-review` -> `finishing-a-development-branch`.
 
-Мелкие правки (Fast-path) идут сразу `tdd` + `verification-before-completion`.
+Мелкие правки (опечатки, 1-2 файла, без изменения контрактов) идут по fast-path:
+сразу `tdd` + `verification-before-completion`.
 
-Индикация активного скилла (первой строкой ответа): `> **[skill: <name>]** - <цель>`.
+Индикация активного скилла - первой строкой ответа агент печатает:
+`> **[skill: <name1, name2>]** - <цель из 3-5 слов>`. Нет маркера - значит, протокол
+не собрался.
 
-Короткие триггеры в начале сообщения:
+### Короткие триггеры
+
+Чтобы пропустить пайплайн и сразу запустить нужную связку скиллов, начните сообщение
+с одного из триггеров:
 
 | Триггер | Связка |
 |---|---|
@@ -78,14 +120,63 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | `REVIEW:` | `requesting-code-review` или `receiving-code-review` |
 | `SHIP:` | `verification-before-completion` + `finishing-a-development-branch` |
 
+Пример типичной сессии:
+
+```text
+Вы:      PLAN: добавить экспорт отчётов в CSV
+Агент:   > **[skill: grill-with-docs, writing-plans]** - уточню требования и спишу план
+          ...задачи в docs/plan/features/csv-export.md...
+
+Вы:      WORK: csv-export
+Агент:   > **[skill: using-git-worktrees, tdd]** - ветка feature/csv-export, тесты, реализация
+
+Вы:      SHIP: csv-export
+Агент:   > **[skill: verification-before-completion]** - свежие тесты, ревью и мерж
+```
+
+Правила git-потока, ограничения на размер диффов и список защищённых файлов - в самом
+`AGENTS.md`; локальные особенности подпроектов дописывайте в его `AGENTS.md`.
+
+## Перезапуск и откат
+
+Скрипт идемпотентен по сути: скиллы ставятся только отсутствующие, а существующие файлы
+просто уезжают в `_backup`. Поэтому его можно повторно запустить после обновления репозитория,
+чтобы подтянуть новые шаблоны и правила.
+
+Откат делается вручную:
+
+1. Удалите развёрнутые файлы: `AGENTS.md`, `.aiignore`, симлинки `.*ignore`, `docs/plan/`
+   (если сам каталог `docs/plan` в проекте больше не нужен), а также `.clinerules`, созданный `rtk init`.
+2. Верните старые версии из бэкапов: `mv <файл>_backup <файл>` для каждого имени из блока
+   «ВНИМАНИЕ: скрипт переименовал существующие файлы» в конце вывода установки.
+3. Глобальные изменения (скиллы через `npx skills`, бинарь `rtk`, хук `~/.claude/`) при откате
+   проекта не трогаются - они общие для всех проектов и обычно нужные везде.
+
+Если нужно убрать глобальные скиллы совсем: `npx skills ls -g` покажет установленные,
+`npx skills remove <имя> -g` удалит один, `npx skills remove --all -g` - все; бинарь RTK лежит
+в `~/.local/bin/rtk`.
+
 ## Структура репозитория
 
 ```
-bin/install     установщик (curl | bash)
-templates/      шаблоны, которые копируются в проект
+bin/install               установщик (curl | bash)
+templates/                шаблоны, которые копируются в проект
+  AGENTS.md               правила для агентов (копируется в корень проекта)
+  .aiignore               базовый ignore-файл (симлинки на него создаются для агентов)
+  docs/plan/              скелет планирования:
+    README.md             рабочий план и список задач, блок «Сейчас», протокол работы над фичей
+    decisions.md          журнал архитектурных решений
+    features/_template.md карточка фичи: атомарные задачи (Files, Depends on, Done Criteria)
 ```
 
 ## Безопасность
 
-`curl | bash` исполняет удалённый код. Для воспроизводимости можно пиннить тег вместо ветки
-`main` (правка `REF` в `bin/install`) и/или сверять sha256 tarball.
+`curl | bash` исполняет удалённый код от вашего пользователя. Перед первым запуском можно
+прочитать `bin/install` (он небольшой) или запустить его из локальной копии репозитория.
+
+Для воспроизводимости пиннуйте версию вместо ветки `main`: в `bin/install` замените значение
+`REF` и префикс `refs/heads/` в `TARBALL` на тег (`refs/tags/<tag>`), либо сверяйте sha256
+tarball перед распаковкой.
+
+Скрипт меняет только файлы, перечисленные выше, плюс глобальные настройки (`~/.local/bin`,
+скиллы, хук в `~/.claude/`); ничего системного он не трогает.
