@@ -16,8 +16,8 @@ Invoke skills sequentially without waiting for commands:
 - **Architecture Design:** For new modules, major features, or refactoring (skip for minor fixes/text), activate `improve-codebase-architecture` (use its `SKILL.md` vocabulary: *module, interface, depth, seam, adapter, leverage, locality*).
 - **Fast-path:** Minor local edits (typos, 1-2 files, no contract/architecture change) -> `tdd` + `verification-before-completion` only (marker still required).
 - **Shortcut Triggers** (bypass Fast-path if message starts/tagged with):
-  - `PLAN:` `grill-with-docs` + `writing-plans` -> write tasks into `docs/plan/features/<slug>.md` strictly per `_template.md` (with Files, Depends on, and exact command in Done Criteria)
-  - `WORK:` `using-git-worktrees` -> if subagents available: `subagent-driven-development` (else `executing-plans`) -> `tdd`
+  - `PLAN:` `grill-with-docs` + `writing-plans` -> write tasks into `docs/plan/features/<slug>.md` strictly per `_template.md` (with Files, Depends on, Wave, exact command in Done Criteria, `Upstream Outputs` slot in every Wave 2+ task, and `COMMIT:` in each Result Ledger). Group tasks into waves: Wave 1 = no deps; Wave N = deps only on Wave 1..(N-1); tasks sharing a file go to different waves. After the last task of each wave add a `🚧 Wave N Gate` checkpoint block (smoke test, docs sync, wave commit).
+  - `WORK:` `using-git-worktrees` -> if subagents available: `subagent-driven-development` (else `executing-plans`) -> `tdd`; execute wave-by-wave (see modes below)
   - `DEBUG:` `diagnose` + `systematic-debugging` (2+ independent failures with subagents -> add `dispatching-parallel-agents`)
   - `REVIEW:` `requesting-code-review` or `receiving-code-review`
   - `SHIP:` `verification-before-completion` + `finishing-a-development-branch`
@@ -33,17 +33,21 @@ Use `subagent-driven-development` (for sequential plan tasks) or `dispatching-pa
   1. `STATUS: OK | FAIL`
   2. `FILES:` 1 line per modified file (`path/to/file - what changed`)
   3. `SUMMARY:` 3-5 bullet points with root cause / result (NO raw logs, NO full file dumps).
+- **Wave Orchestration:** Spawn one subagent per task of the current wave (fresh clean context). Pass only: the task card, relevant `docs/plan/decisions.md` entries, the `tdd` requirement, and the strict `Files` scope (never touch files outside it). Before launching Wave N+1, copy the prior wave's actual results (paths, exported symbols, gotchas) from each finished task's `Result Ledger` into its dependents' `Upstream Outputs`, so subagents get the real contract in-card and never read the whole plan file.
+- **Wave Barrier:** After ALL subagents of the wave report: record each task's commit hash/message in its `Result Ledger` `COMMIT:` (atomic per-task commits -> targeted rollback of a failed task or wave), verify the wave's Done Criteria + run the wave smoke test, update "Now" in `docs/plan/README.md` and `decisions.md`, tick the card's `🚧 Wave N Gate` checkboxes, commit the wave (per Git Flow approval), then start `Wave N+1`. Never carry prior-wave subagent history into the next wave.
 
 ### Mode B: Session Handoff Available (e.g., Cline VS Code `new_task`)
 If parallel subagents are unavailable, but a fresh-context handoff tool (`new_task`) exists:
 - Offload heavy exploration (`PLAN:`) or isolated task execution (`WORK:`) into a fresh task when context exceeds ~50% or before starting a new plan item.
 - Pass only: goal, target files, relevant snippet from `docs/plan/`, and required skill (`tdd` / `systematic-debugging`).
+- **Waves:** Hand off wave-by-wave: at each wave boundary run the barrier (verify Done Criteria, record `COMMIT:` hashes, tick `Wave N Gate`, update `docs/plan/`, commit per Git Flow) and fill `Upstream Outputs` for the next wave's task cards before starting that wave in a fresh task.
 
 ### Mode C: Single-Session Fallback (No Subagents, No Handoff)
 Use `executing-plans` instead of `subagent-driven-development`:
-- Execute one task from `docs/plan/` at a time.
+- Execute tasks strictly in wave order (`Wave 1` -> `Wave 2`), one task at a time.
 - **Context Hygiene:** Rely on `rtk` for command output; read files by line ranges/symbols, never dump whole large files.
 - Persist progress and decisions into `docs/plan/` after each completed task so context compaction never loses state.
+- **Wave Boundary:** After the last task of a wave: verify Done Criteria, record `COMMIT:` hashes in `Result Ledger`s, tick `Wave N Gate`, sync `docs/plan/README.md` ("Now") + `decisions.md`, fill `Upstream Outputs` for the next wave's tasks, checkpoint commit (per Git Flow approval) before the next wave.
 
 ## Workflow, Git & Docs
 - **Environment:** Run commands only via standard project tooling (containers, task runners, documented scripts), never raw host runtimes.

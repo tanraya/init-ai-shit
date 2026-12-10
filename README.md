@@ -114,8 +114,8 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 
 | Триггер | Связка |
 |---|---|
-| `PLAN:` | `grill-with-docs` + `writing-plans`, оформить задачи в `docs/plan/features/<slug>.md` строго по `_template.md` (Files, Depends on, точная команда в Done Criteria) |
-| `WORK:` | `using-git-worktrees` -> если доступны субагенты: `subagent-driven-development` (иначе `executing-plans`) -> реализация по `tdd` |
+| `PLAN:` | `grill-with-docs` + `writing-plans`, оформить задачи в `docs/plan/features/<slug>.md` строго по `_template.md` (Files, Depends on, Wave, точная команда в Done Criteria); задачи сгруппированы в волны |
+| `WORK:` | `using-git-worktrees` -> если доступны субагенты: `subagent-driven-development` (иначе `executing-plans`) -> реализация по `tdd` волнами (Wave 1 -> Wave N, барьер синхронизации между волнами) |
 | `DEBUG:` | `diagnose` + `systematic-debugging` (2+ независимых падения и есть субагенты -> `dispatching-parallel-agents`) |
 | `REVIEW:` | `requesting-code-review` или `receiving-code-review` |
 | `SHIP:` | `verification-before-completion` + `finishing-a-development-branch` |
@@ -166,7 +166,7 @@ templates/                шаблоны, которые копируются в
   docs/plan/              скелет планирования:
     README.md             рабочий план и список задач, блок «Сейчас», протокол работы над фичей
     decisions.md          журнал архитектурных решений
-    features/_template.md карточка фичи: атомарные задачи (Files, Depends on, Done Criteria)
+    features/_template.md карточка фичи: атомарные задачи (Wave, Files, Depends on, Done Criteria, Result Ledger c COMMIT и Wave Gate)
 ```
 
 ## Безопасность
