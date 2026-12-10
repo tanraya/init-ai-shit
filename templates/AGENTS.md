@@ -49,10 +49,19 @@ Use `executing-plans` instead of `subagent-driven-development`:
 - Persist progress and decisions into `docs/plan/` after each completed task so context compaction never loses state.
 - **Wave Boundary:** After the last task of a wave: verify Done Criteria, record `COMMIT:` hashes in `Result Ledger`s, tick `Wave N Gate`, sync `docs/plan/README.md` ("Now") + `decisions.md`, fill `Upstream Outputs` for the next wave's tasks, checkpoint commit (per Git Flow approval) before the next wave.
 
+## Task Micro-Cycle (Task-Commit-Ledger)
+
+Mandatory for every wave-plan task, regardless of execution mode:
+- **One task = one commit.** Take exactly one atomic task from the current wave; never batch several tasks into a single commit.
+- **Step closing order:** RED (write a failing test, watch it fail) -> GREEN (implement; the exact command from `Done Criteria` passes) -> atomic commit tagged with the task ID: `feat(<slug>): [T-01] short description` (type: `feat|fix|refactor|test|chore`) -> record the result in the task's `Result Ledger`.
+- **Ledger auto-fill:** the `.githooks/post-commit` hook (`scripts/sync-plan.sh`) parses the `[T-XX]` tag, stamps the real short SHA and time into `COMMIT:`, sets `STATUS: OK`, ticks the task checkbox, and updates the "Now" block in `docs/plan/README.md` (feature, active wave, progress X/Y, stopping point, next task) through a separate mechanical `chore(plan): sync ...` commit - that commit is exempt from Git Flow approval. The agent verifies the SHA landed and fills `SUMMARY:` with real names/signatures for downstream waves.
+- **Wave Gate by real SHAs:** moving to Wave N+1 is blocked until every task of the current wave carries a real commit hash in its `COMMIT:`; the `🚧 Wave N Gate` checkboxes must reflect reality, not intentions.
+- **Resume after an interrupted session:** the source of truth is the `Result Ledger`, not `git log`. Read "Now" in `docs/plan/README.md` -> open the active feature card -> resume from the first task whose `Depends on` are all `STATUS: OK` and which is not `OK` itself. Touch git only to reconcile a discrepancy (card claims done, but no SHA): `git log --oneline --grep "\[T-01\]"`, then repair the card.
+
 ## Workflow, Git & Docs
 - **Environment:** Run commands only via standard project tooling (containers, task runners, documented scripts), never raw host runtimes.
-- **Session & Tasks:** Start by reading "Now" and the active task card in `docs/plan/` and `docs/plan/features/`. Do one task at a time; maintain an active TODO list.
-- **Git Flow:** Branch `feature/<slug>` from main; merge via `merge --no-ff`. Propose commit on task completion -> wait for user approval -> commit and pause until user says "next".
+- **Session & Tasks:** Start by reading "Now" and the active task card in `docs/plan/` and `docs/plan/features/` (resume algorithm: see Task Micro-Cycle). Do one task at a time; maintain an active TODO list.
+- **Git Flow:** Branch `feature/<slug>` from main; merge via `merge --no-ff`. Task commits are tagged: `feat(<slug>): [T-XX] short description` (see Task Micro-Cycle). Propose commit on task completion -> wait for user approval -> commit and pause until user says "next".
 - **Documentation:** Log architectural decisions in `docs/plan/decisions.md`. Update `docs/` (separated into developer and user guides) after adding features.
 
 ## Architecture & Coding Standards

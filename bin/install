@@ -46,13 +46,33 @@ done
 while IFS= read -r f; do
   backup "docs/plan/${f#./}"
 done < <(cd "$src/templates/docs/plan" && find . -type f)
+# Хуки и скрипт синхронизации (секция 2) - старые версии, если были
+for f in .githooks/pre-commit .githooks/post-commit scripts/sync-plan.sh; do
+  backup "$f"
+done
 
 # 1. Базовые файлы в текущий проект
 cp -a "$src/templates/AGENTS.md" .
 mkdir -p docs/plan/features
 cp -a "$src/templates/docs/plan/." docs/plan/
 
-# 2. Базовый ignore в корне проекта + симлинки агентов на него
+# 2. Git-хуки: гигиена коммитов и авто-синк плана.
+# core.hooksPath лежит в common dir и действует во всех worktree, но относительный
+# путь .githooks резолвится в рабочем дереве каждого worktree - поэтому файлы хуков
+# должны быть закоммичены (кладу их в индекс).
+mkdir -p .githooks scripts
+cp -a "$src/templates/.githooks/." .githooks/
+cp -a "$src/templates/scripts/sync-plan.sh" scripts/sync-plan.sh
+chmod 755 .githooks/pre-commit .githooks/post-commit scripts/sync-plan.sh
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git config core.hooksPath .githooks
+  git add .githooks/pre-commit .githooks/post-commit scripts/sync-plan.sh
+  echo "git-хуки подключены (core.hooksPath=.githooks); .githooks/ и scripts/ в индексе - закоммитьте их, чтобы хуки доехали до новых worktree (если коммит скелета упрётся в лимит 500 строк - выполните его с ALLOW_LARGE_COMMIT=1)"
+else
+  echo "ВНИМАНИЕ: каталог не git-репозиторий - хуки не активны; после 'git init' перезапустите установку"
+fi
+
+# 3. Базовый ignore в корне проекта + симлинки агентов на него
 cp -a "$src/templates/.aiignore" .aiignore
 for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
          .kilocodeignore .continueignore .aiderignore .codeiumignore \
@@ -60,7 +80,7 @@ for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
   ln -sf .aiignore "$f"
 done
 
-# 3. Глобальные скиллы: ставим только отсутствующие
+# 4. Глобальные скиллы: ставим только отсутствующие
 installed="$(npx skills ls -g < /dev/null 2>/dev/null || true)"
 add() {
   if grep -qw "$1" <<<"$installed"; then
@@ -85,7 +105,7 @@ add subagent-driven-development    obra/superpowers
 add executing-plans                obra/superpowers
 add dispatching-parallel-agents    obra/superpowers
 
-# 4. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
+# 5. RTK: ставим бинарь (если нет) и инициализируем (глобально + cline + kimi)
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v rtk >/dev/null 2>&1; then
   curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/master/install.sh | sh

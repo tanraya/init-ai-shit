@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# pre-commit - гигиена коммитов (см. AGENTS.md: Hard Constraints и Task Micro-Cycle):
+#   1. лимит размера staged-диффа (атомарность: 1 задача = 1 небольшой коммит);
+#   2. защита от касания зарезервированных файлов (шаблон карточки фич, .env*).
+# Разовый override лимита: ALLOW_LARGE_COMMIT=1 git commit ...
+# Лимит настраивается переменной окружения PLAN_MAX_DIFF_LINES, списки - константами ниже.
+set -uo pipefail
+
+MAX_DIFF_LINES="${PLAN_MAX_DIFF_LINES:-500}"
+
+fail() {
+  if [ -t 2 ]; then printf '\033[1;31m'; fi
+  echo "pre-commit: $1" >&2
+  if [ -t 2 ]; then printf '\033[0m'; fi
+}
+
+# --- 1. Защищённые файлы ------------------------------------------------------
+# Правила (дополняйте по мере необходимости):
+#   - .env, .env.* - блокируются всегда, даже при добавлении (.env.example разрешён);
+#   - docs/plan/features/_template.md - блокируется при изменении/удалении/переименовании,
+#     но первичное добавление (A) разрешено: скелет плана законно попадает в репозиторий.
+protected_hits=""
+while IFS=$'\t' read -r st p1 p2 _rest; do
+  [ -n "${st:-}" ] || continue
+  for f in "$p1" "${p2:-}"; do
+    [ -n "$f" ] || continue
+    case "$f" in
+      .env|.env.*)
+        # .env.example - единственный разрешённый env-файл (правило AGENTS.md)
+        [ "$f" = ".env.example" ] && continue
+        protected_hits="${protected_hits}  - ${f} [${st}]
+"
+        ;;
+      docs/plan/features/_template.md)
+        case "$st" in
+          A*) ;;
+          *) protected_hits="${protected_hits}  - ${f} [${st}]
+" ;;
+        esac
+        ;;
+    esac
+  done
+done < <(git diff --cached --name-status)
+
+if [ -n "$protected_hits" ]; then
+  fail "в коммит пытаются попасть защищённые файлы:"
+  printf '%s' "$protected_hits" >&2
+  echo "  Уберите их из индекса: git restore --staged <файл>" >&2
+  echo "  Правила - в секции 1 файла .githooks/pre-commit" >&2
+  exit 1
+fi
+
+# --- 2. Лимит размера диффа ----------------------------------------------------
+# Из подсчёта исключены lock-файлы, бинарники и минифицированные ассеты:
+# они шумят в статистике, но не являются кодом задачи.
+total_lines="$(git diff --cached --numstat | awk -F'\t' '
+  $3 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/ { next }
+  $3 ~ /\.(min\.(js|css|mjs)|map|png|jpe?g|gif|webp|svg|ico|pdf|zip|gz|xz|bz2|woff2?|ttf|eot|pyc|whl|class|jar)$/ { next }
+  { a = ($1 ~ /^[0-9]+$/) ? $1 : 0; d = ($2 ~ /^[0-9]+$/) ? $2 : 0; s += a + d }
+  END { print s + 0 }
+')"
+
+if [ "$total_lines" -gt "$MAX_DIFF_LINES" ] && [ "${ALLOW_LARGE_COMMIT:-0}" != "1" ]; then
+  fail "staged-дифф: ${total_lines} строк при лимите ${MAX_DIFF_LINES} (атомарный шаг - см. AGENTS.md)."
+  echo "  Разбейте изменение на несколько атомарных коммитов по задачам или разово:" >&2
+  echo "  ALLOW_LARGE_COMMIT=1 git commit ..." >&2
+  exit 1
+fi
+
+exit 0

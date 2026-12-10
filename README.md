@@ -54,12 +54,23 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
    - один `AGENTS.md` - универсальные правила для агентов (без копий вроде `CLAUDE.md`);
    - `docs/plan/` - скелет планирования (`README.md`, `decisions.md`, `features/_template.md`):
      рабочий план с блоком «Сейчас», карточки фич и журнал архитектурных решений.
-3. **Ignore.** Базовый `.aiignore` (gitignore-синтаксис: зависимости, сборка, кэши,
+3. **Git-хуки плана** (активируются через `git config core.hooksPath .githooks`):
+   - `pre-commit` - гигиена коммитов: блокирует staged-диффы больше 500 изменённых
+     строк (разовый override: `ALLOW_LARGE_COMMIT=1`; может понадобиться для первого
+     коммита скелета) и касания защищённых файлов (`_template.md` при изменении,
+     `.env*` кроме `.env.example`);
+   - `post-commit` - запускает `scripts/sync-plan.sh`: если в теме коммита есть тег
+     задачи `[T-XX]`, скрипт проставляет короткий SHA и время в `COMMIT:` задачи в
+     `docs/plan/features/<slug>.md`, отмечает её выполненной, обновляет блок «Сейчас»
+     (включая прогресс X/Y) в `docs/plan/README.md` и делает механический
+     `chore(plan):`-коммит. Файлы хуков добавляются в индекс - закоммитьте их, чтобы
+     хуки доехали до новых worktree. Отключить: `git config --unset core.hooksPath`.
+4. **Ignore.** Базовый `.aiignore` (gitignore-синтаксис: зависимости, сборка, кэши,
    секреты) и симлинки на него для агентов: `.clineignore`, `.cursorignore`,
    `.cursorindexingignore`, `.rooignore`, `.kilocodeignore`, `.continueignore`,
    `.aiderignore`, `.codeiumignore`, `.geminiignore`. Правите `.aiignore` - список
    обновится сразу для всех.
-4. **Глобальные скиллы** через [`npx skills`](https://github.com/vercel-labs/skills):
+5. **Глобальные скиллы** через [`npx skills`](https://github.com/vercel-labs/skills):
    ставятся только отсутствующие (`npx skills ls -g`), поэтому повторный запуск
    безопасен и дёшев. Список:
 
@@ -81,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 | executing-plans | `obra/superpowers` |
 | dispatching-parallel-agents | `obra/superpowers` |
 
-5. **RTK (Rust Token Killer)** - сжимает вывод команд, чтобы экономить контекст агента.
+6. **RTK (Rust Token Killer)** - сжимает вывод команд, чтобы экономить контекст агента.
    Скрипт ставит бинарь `rtk` в `~/.local/bin` через его `install.sh`, если его ещё нет,
    и инициализирует всё неинтерактивно (`--auto-patch --no-trust-filters`, stdin из `/dev/null`):
    глобально (`rtk init -g`, хук для Claude Code в `~/.claude/`) и в проекте
@@ -102,6 +113,11 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 
 Мелкие правки (опечатки, 1-2 файла, без изменения контрактов) идут по fast-path:
 сразу `tdd` + `verification-before-completion`.
+
+Прогресс фиксируется механически: post-commit-хук сам заносит SHA атомарного коммита
+задачи в `Result Ledger` карточки и обновляет «Сейчас»; новая сессия продолжает с
+последней закрытой задачи, не разбирая `git log` (протокол - Task Micro-Cycle в
+`AGENTS.md`).
 
 Индикация активного скилла - первой строкой ответа агент печатает:
 `> **[skill: <name1, name2>]** - <цель из 3-5 слов>`. Нет маркера - значит, протокол
@@ -135,7 +151,8 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 ```
 
 Правила git-потока, ограничения на размер диффов и список защищённых файлов - в самом
-`AGENTS.md`; локальные особенности подпроектов дописывайте в его `AGENTS.md`.
+`AGENTS.md` (часть проверок механически дублируют гит-хуки из шага 3 установки);
+локальные особенности подпроектов дописывайте в его `AGENTS.md`.
 
 ## Перезапуск и откат
 
@@ -146,7 +163,9 @@ curl -fsSL https://raw.githubusercontent.com/tanraya/init-ai-shit/main/bin/insta
 Откат делается вручную:
 
 1. Удалите развёрнутые файлы: `AGENTS.md`, `.aiignore`, симлинки `.*ignore`, `docs/plan/`
-   (если сам каталог `docs/plan` в проекте больше не нужен), а также `.clinerules`, созданный `rtk init`.
+   (если сам каталог `docs/plan` в проекте больше не нужен), `.githooks/`,
+   `scripts/sync-plan.sh` (если каталог `scripts` иначе не нужен), сбросьте настройку
+   `git config --unset core.hooksPath`, а также `.clinerules`, созданный `rtk init`.
 2. Верните старые версии из бэкапов: `mv <файл>_backup <файл>` для каждого имени из блока
    «ВНИМАНИЕ: скрипт переименовал существующие файлы» в конце вывода установки.
 3. Глобальные изменения (скиллы через `npx skills`, бинарь `rtk`, хук `~/.claude/`) при откате
@@ -163,6 +182,10 @@ bin/install               установщик (curl | bash)
 templates/                шаблоны, которые копируются в проект
   AGENTS.md               правила для агентов (копируется в корень проекта)
   .aiignore               базовый ignore-файл (симлинки на него создаются для агентов)
+  .githooks/              git-хуки: pre-commit (лимит диффа, защищённые файлы),
+                          post-commit (авто-синк Result Ledger после коммита задачи)
+  scripts/sync-plan.sh    парсит тег [T-XX] в теме коммита, проставляет SHA и время
+                          в карточку фичи и обновляет «Сейчас» в docs/plan/README.md
   docs/plan/              скелет планирования:
     README.md             рабочий план и список задач, блок «Сейчас», протокол работы над фичей
     decisions.md          журнал архитектурных решений

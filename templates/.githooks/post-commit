@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# post-commit - авто-синхронизация плана после коммита задачи с тегом [T-XX].
+# Логику держу в scripts/sync-plan.sh (отдельно проверябельна), здесь только запуск.
+# Основной коммит никогда не ломается: любая ошибка синхронизации глотается.
+set -u
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+script="$root/scripts/sync-plan.sh"
+if [ -f "$script" ]; then
+  bash "$script" || true
+fi
+exit 0
