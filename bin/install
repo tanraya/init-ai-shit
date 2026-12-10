@@ -30,12 +30,12 @@ for f in .clineignore .cursorignore .cursorindexingignore .rooignore \
 done
 
 # 3. Глобальные скиллы: ставим только отсутствующие
-installed="$(npx skills ls -g 2>/dev/null || true)"
+installed="$(npx skills ls -g < /dev/null 2>/dev/null || true)"
 add() {
   if grep -qw "$1" <<<"$installed"; then
     echo "скилл $1 уже установлен"
   else
-    npx skills add "$2" -g -a '*' --skill "$1" -y || echo "не удалось установить $1"
+    npx skills add "$2" -g -a '*' --skill "$1" -y < /dev/null || echo "не удалось установить $1"
   fi
 }
 add caveman                        mattpocock/skills
