@@ -7,7 +7,7 @@
 - **Records:** Log architectural decisions in `docs/plan/decisions.md`. Maintain a TODO list during work. After adding features, update the docs in `docs/` (separated into developer and user guides).
 
 ## Architecture & Coding Standards
-*Subproject details live in subproject `CLAUDE.md` files and project convention docs.*
+*Subproject details live in subproject `AGENTS.md` files and project convention docs.*
 - **Minimalism (KISS & YAGNI):** Write the minimum code required for the current task. Apply DRY only on the third repetition. Do not add speculative abstractions, unused code, or "AI-style" docstrings.
 - **Small & Flat:** Keep methods/functions under 25-30 lines with a single responsibility. Max 2 levels of nesting; prefer early returns.
 - **Layers & OOP:** Keep entry points and models thin; put business logic in services with explicit constructor injection (DIP). Put external integrations behind dedicated adapters. Keep limits/settings in config and ENV, not in code.
@@ -42,4 +42,4 @@ When designing new modules, planning major features, or refactoring architecture
   * If the `caveman` skill is not found in the list of available skills, stop and report this immediately.
 - **Language:** Respond and write plans in Russian.
 - **Diff Format:** Show every proposed code or rule change in a "before / after" format (two consecutive code blocks `# before` and `# after` with minimal context). Do not duplicate this when applying edits.
-- **Memory:** Store durable project rules in this file (or subproject `CLAUDE.md`), never in auto-memory. Propose rule updates in "before / after" format and apply only after approval. Skip temporary/task-specific notes.
+- **Memory:** Store durable project rules in this file (or a subproject `AGENTS.md`), never in auto-memory. Propose rule updates in "before / after" format and apply only after approval. Skip temporary/task-specific notes.
